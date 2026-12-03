@@ -656,7 +656,11 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         prepared_url = self._prepare_url(options.url)
         # preserve hard-coded query params from the url
         if params and prepared_url.query:
-            params = {**dict(prepared_url.params.items()), **params}
+            # QueryParams.merge() keeps repeated values for keys that are not
+            # overridden and replaces every value for keys that are.
+            params = prepared_url.params.merge(
+                self.qs.stringify_items(cast(Mapping[str, Any], params))
+            )
             prepared_url = prepared_url.copy_with(raw_path=prepared_url.raw_path.split(b"?", 1)[0])
 
         is_body_allowed = options.method.lower() != "get"
@@ -697,7 +701,13 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             # `Params` type as it needs to be typed as `Mapping[str, object]`
             # so that passing a `TypedDict` doesn't cause an error.
             # https://github.com/microsoft/pyright/issues/3526#event-6715453066
-            params=self.qs.stringify(cast(Mapping[str, Any], params)) if params else None,
+            params=(
+                params
+                if isinstance(params, httpx2.QueryParams)
+                else self.qs.stringify(cast(Mapping[str, Any], params))
+            )
+            if params
+            else None,
             **kwargs,
         )
 

@@ -741,6 +741,25 @@ class TestOpenAI:
         )
         assert request.url.raw_path == b"/files/a%2Fb?beta=true&limit=10"
 
+    def test_hardcoded_query_params_with_repeated_keys_are_preserved(self, client: OpenAI) -> None:
+        request = client._build_request(
+            FinalRequestOptions(
+                method="get",
+                url="/foo?tag=a&tag=b",
+                params={"limit": "10"},
+            )
+        )
+        assert request.url.params.multi_items() == [("tag", "a"), ("tag", "b"), ("limit", "10")]
+
+        request = client._build_request(
+            FinalRequestOptions(
+                method="get",
+                url="/foo?tag=a&tag=b",
+                params={"tag": "replacement"},
+            )
+        )
+        assert request.url.params.multi_items() == [("tag", "replacement")]
+
     def test_request_extra_json(self, client: OpenAI) -> None:
         request = client._build_request(
             FinalRequestOptions(
