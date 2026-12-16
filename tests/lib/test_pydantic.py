@@ -339,6 +339,8 @@ def test_nested_inline_ref_expansion() -> None:
                 "additionalProperties": False,
             }
         )
+
+
     else:
         assert to_strict_json_schema(Universe) == snapshot(
             {
@@ -409,3 +411,17 @@ def test_nested_inline_ref_expansion() -> None:
                 "additionalProperties": False,
             }
         )
+
+
+def test_top_level_extra_allow_is_forced_to_strict() -> None:
+    if PYDANTIC_V1:
+        return
+
+    from pydantic import ConfigDict
+
+    class ExtraAllowModel(BaseModel):
+        model_config = ConfigDict(extra="allow")
+        field: str
+
+    schema = to_strict_json_schema(ExtraAllowModel)
+    assert schema["additionalProperties"] is False
