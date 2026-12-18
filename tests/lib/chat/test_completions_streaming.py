@@ -1060,6 +1060,67 @@ def test_stream_obfuscation_stays_on_raw_chunks(padding: tuple[str | None, str |
     assert "obfuscation" not in completion.to_json()
 
 
+def test_continuation_delta_with_null_discriminator_does_not_crash() -> None:
+    """Explicit null discriminators on continuation chunks must not raise or drop the tool call."""
+    raw_chunks = [
+        {
+            "id": "chatcmpl-test",
+            "object": "chat.completion.chunk",
+            "created": 0,
+            "model": "gpt-test",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": None,
+                    "delta": {
+                        "role": "assistant",
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "id": "call_abc",
+                                "type": "function",
+                                "function": {"name": "get_weather", "arguments": ""},
+                            }
+                        ],
+                    },
+                }
+            ],
+        },
+        {
+            "id": "chatcmpl-test",
+            "object": "chat.completion.chunk",
+            "created": 0,
+            "model": "gpt-test",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "tool_calls",
+                    "delta": {
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "id": None,
+                                "type": None,
+                                "function": {"name": None, "arguments": '{"city": "Tokyo"}'},
+                            }
+                        ]
+                    },
+                }
+            ],
+        },
+    ]
+
+    state = ChatCompletionStreamState()
+    for raw in raw_chunks:
+        state.handle_chunk(model_parse(ChatCompletionChunk, raw))
+
+    tool_call = state.current_completion_snapshot.choices[0].message.tool_calls[0]
+    assert tool_call.id == "call_abc"
+    assert tool_call.type == "function"
+    assert tool_call.function.name == "get_weather"
+    assert tool_call.function.arguments == '{"city": "Tokyo"}'
+
+
 @pytest.mark.respx2(base_url=base_url)
 def test_chat_completion_state_helper(client: OpenAI, respx2_mock: MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:
     state = ChatCompletionStreamState()

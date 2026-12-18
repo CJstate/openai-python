@@ -30,6 +30,48 @@ def test_duplicate_indexes_in_initial_list(initial: dict[object, object]) -> Non
     ]
 
 
+def test_explicit_null_discriminator_does_not_erase_accumulated_value() -> None:
+    """Continuation deltas may serialize discriminators as null; keep the earlier value."""
+    acc: dict[object, object] = {
+        "tool_calls": [
+            {
+                "index": 0,
+                "id": "call_abc",
+                "type": "function",
+                "function": {"name": "get_weather", "arguments": ""},
+            }
+        ]
+    }
+    accumulate_delta(
+        acc,
+        {
+            "tool_calls": [
+                {
+                    "index": 0,
+                    "id": None,
+                    "type": None,
+                    "function": {"name": None, "arguments": '{"city": "Tokyo"}'},
+                }
+            ]
+        },
+    )
+    assert acc["tool_calls"] == [
+        {
+            "index": 0,
+            "id": "call_abc",
+            "type": "function",
+            "function": {"name": "get_weather", "arguments": '{"city": "Tokyo"}'},
+        }
+    ]
+
+
+def test_explicit_null_discriminator_on_content_does_not_erase_type() -> None:
+    """The same rule applies outside tool_calls: a null type leaves the earlier type intact."""
+    acc: dict[object, object] = {"content": [{"index": 0, "type": "text", "text": {"value": "a"}}]}
+    accumulate_delta(acc, {"content": [{"index": 0, "type": None, "text": {"value": "b"}}]})
+    assert acc["content"] == [{"index": 0, "type": "text", "text": {"value": "ab"}}]
+
+
 @pytest.mark.parametrize(
     "initial,delta,expected",
     [
